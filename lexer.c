@@ -16,8 +16,9 @@ ListNode* newTokenNode(
     return node;
 }
 
-float numberCache = 0;
-short afterPoint = 0;
+double intPart = 0;
+double fracPart = 0;
+int fracPos = 1;
 
 ListNode* runLexer(
     char *expression
@@ -34,8 +35,6 @@ ListNode* runLexer(
             case IDLE:
                 if (currentChar == '(') {
                     /* 左括号 */
-                    numberCache = 0;
-                    afterPoint = 0;
                     currentNode->next = newTokenNode((Token){}, LEFT_BRACKET);
                     currentNode->next->prev = currentNode;
                     currentNode = currentNode->next;
@@ -47,17 +46,13 @@ ListNode* runLexer(
                     currentNode = currentNode->next;
                     state = BRACKETS;
                 } else if (isdigit(currentChar)) {
-                    /* 数字字符的 ASCII 码减去 0 的 ASCII 码，得到数字本身 */
-                    if (afterPoint > 0) {
-                        numberCache = numberCache + (currentChar - '0') * pow(10, -afterPoint);
-                        afterPoint++;
-                    } else {
-                        numberCache = numberCache * 10 + (currentChar - '0');
-                    }
-                    state = NUMBERS;
+                    intPart = 0;
+                    position--;
+                    state = INTEGER;
                 } else if (currentChar == '.') {
-                    afterPoint = 1;
-                    state = NUMBERS;
+                    intPart = 0;
+                    state = POINT;
+                    position--;
                 } else if (
                     currentChar == '+' || 
                     currentChar == '-' ||
@@ -66,8 +61,6 @@ ListNode* runLexer(
                     currentChar == '%'
                 ) {
                     /* 运算符 */
-                    numberCache = 0;
-                    afterPoint = 0;
                     currentNode->next = newTokenNode((Token){.op = currentChar}, OPERATOR);
                     currentNode->next->prev = currentNode;
                     currentNode = currentNode->next;
@@ -79,12 +72,40 @@ ListNode* runLexer(
                     return NULL;
                 }
                 break;
-            case NUMBERS:
+            case INTEGER:
                 if (isdigit(currentChar)) {
                     /* 下一位还是数字 */
-                    numberCache = numberCache * 10 + (currentChar - '0');
+                    intPart = intPart * 10 + (currentChar - '0');
+                } else if (currentChar == '.') {
+                    /* 切换到小数状态 */
+                    state = POINT;
+                    position--;
                 } else {
-                    currentNode->next = newTokenNode((Token){.number = numberCache}, NUMBER);
+                    currentNode->next = newTokenNode((Token){.number = intPart}, NUMBER);
+                    currentNode->next->prev = currentNode;
+                    currentNode = currentNode->next;
+                    state = IDLE;
+                    position--;
+                }
+                break;
+            case POINT:
+                /* 下一位需要是数字 */
+                if (!isdigit(expression[++position])) {
+                    printf("SyntaxError: Unexpected character at position %d\n", position);
+                    return NULL;
+                }
+                fracPart = 0;
+                fracPos = 1;
+                state = FRACTIONAL;
+                position--;
+                break;
+            case FRACTIONAL:
+                if (isdigit(currentChar)) {
+                    /* 下一位还是数字 */
+                    fracPart += (currentChar - '0') / pow(10, fracPos);
+                    fracPos += 1;
+                } else {
+                    currentNode->next = newTokenNode((Token){.number = intPart + fracPart}, NUMBER);
                     currentNode->next->prev = currentNode;
                     currentNode = currentNode->next;
                     state = IDLE;

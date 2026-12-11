@@ -26,7 +26,9 @@ typedef struct ListNode {
 
 typedef enum {
     IDLE,
-    NUMBERS,
+    INTEGER,
+    POINT,
+    FRACTIONAL,
     OPERATORS,
     BRACKETS
 } LexerState;
